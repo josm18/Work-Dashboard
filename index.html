@@ -4,23 +4,29 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f8f7f3" />
-    <title>Fieldwork — Research Dashboard</title>
+    <title>Juno — Research Dashboard</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="desk.css" />
   </head>
   <body>
     <div class="app-shell locked" id="appShell">
       <aside class="sidebar" id="sidebar">
-        <a class="brand" href="#home" aria-label="Fieldwork home">
+        <a class="brand" href="#home" data-view="home" aria-label="Fieldwork home">
           <span class="brand-mark">j</span><span>juno</span>
         </a>
         <nav class="main-nav" aria-label="Primary navigation">
-          <button class="nav-link active" data-view="home"><span>⌂</span>Overview</button>
-          <button class="nav-link" data-view="tasks"><span>✓</span>Tasks</button>
-          <button class="nav-link" data-view="workspaces"><span>◫</span>Workspaces</button>
-          <button class="nav-link" data-view="deleted"><span>⌫</span>Deleted items</button>
+          <button class="nav-link active" data-view="home">Today</button>
+          <button class="nav-link" data-view="planner">Planner</button>
+          <button class="nav-link" data-view="tasks">Tasks</button>
+          <button class="nav-link" data-view="workspaces">Workspaces</button>
+          <button class="nav-link" data-view="notebook">Notebook</button>
+          <button class="nav-link" data-view="experiments">Experiments</button>
+          <button class="nav-link" data-view="literature">Literature</button>
+          <button class="nav-link" data-view="insights">Insights</button>
+          <button class="nav-link" data-view="deleted">Recovery</button>
         </nav>
         <div class="sidebar-label">WORKSPACES</div>
         <div class="workspace-nav" id="workspaceNav"></div>
@@ -50,40 +56,35 @@
         </header>
 
         <section class="view active" id="homeView">
-          <div class="page-heading">
-            <div>
-              <p class="eyebrow">YOUR RESEARCH DESK</p>
-              <h1>Good morning, Jose.</h1>
-              <p class="subheading">A clear view of the work that needs you today.</p>
-            </div>
-            <div class="heading-side"><section class="overview-week" aria-labelledby="weekPlannerTitle"><div class="week-mini-heading"><p class="eyebrow" id="weekPlannerTitle">THIS WEEK</p><div class="week-controls"><button id="previousWeek" aria-label="Previous week">‹</button><span id="weekRange"></span><button id="nextWeek" aria-label="Next week">›</button></div></div><div id="weekPlanner"></div></section><div class="date-tile"><span id="todayWeekday">MON</span><strong id="todayDate">27</strong><small id="todayMonth">JUL</small></div></div>
-          </div>
-
+          <header class="horizon">
+            <canvas aria-hidden="true"></canvas>
+            <div><p id="dayStamp"></p><h1 id="greeting"></h1><div id="brief"></div></div>
+          </header>
           <div class="today-grid">
             <section class="panel focus-panel">
-              <div class="panel-heading"><div><p class="eyebrow">TODAY'S FOCUS</p><h2>Three things, then the rest.</h2></div><span class="count-pill" id="focusCount">3 of 3</span></div>
+              <div class="panel-heading"><div><p class="eyebrow">TODAY'S FOCUS</p><h2>Priorities</h2></div><span class="count-pill" id="focusCount">3 of 3</span></div>
               <div class="focus-list" id="focusList"></div>
               <button class="text-button" id="addFocus">+ Add a focus task</button>
             </section>
             <section class="panel deadline-panel">
-              <div class="panel-heading"><div><p class="eyebrow">UP NEXT</p><h2>Deadlines</h2></div><button class="small-link" data-view="workspaces">Workspace timelines →</button></div>
-              <div class="deadline-list" id="deadlineList"></div>
+              <div class="panel-heading"><div><p class="eyebrow">ON THE CALENDAR</p><h2>Today’s schedule</h2></div><button class="small-link" data-view="planner">Planner →</button></div>
+              <div id="scheduleList"></div>
             </section>
           </div>
 
+          <section class="panel reminders-panel"><div class="panel-heading"><h2>Deadlines</h2><button class="small-link" data-view="planner">Calendar →</button></div><div id="reminderList" class="reminder-list"></div></section>
           <section class="section-block">
             <div class="section-heading"><div><p class="eyebrow">ACTIVE WORK</p><h2 id="activeWorkspaceTitle">Your active workspaces</h2></div><button class="small-link" data-view="workspaces">See all →</button></div>
             <div class="workspace-grid" id="workspaceGrid"></div>
           </section>
 
-          <section class="panel reminders-panel" id="remindersPanel"><div class="panel-heading"><div><p class="eyebrow">REMINDERS</p><h2>What needs attention soon</h2></div></div><div id="reminderList" class="reminder-list"></div></section>
-
-          <section class="insight-row">
-            <article class="insight-card alert-card"><span class="insight-icon">!</span><div><p class="eyebrow">NEEDS ATTENTION</p><h3 id="attentionTitle">No workspace needs attention</h3><p id="attentionText">You are in a good place.</p></div></article>
-            <article class="insight-card"><span class="insight-icon">↗</span><div><p class="eyebrow">THIS WEEK</p><h3 id="weekProgress">0 tasks complete</h3><p>Keep small commitments visible and moving.</p></div></article>
-          </section>
+          <div class="today-grid lower" id="resume"></div>
         </section>
-
+        <section class="view" id="plannerView"></section>
+        <section class="view" id="notebookView"></section>
+        <section class="view" id="experimentsView"></section>
+        <section class="view" id="literatureView"></section>
+        <section class="view" id="insightsView"></section>
         <section class="view" id="workspacesView">
           <div class="page-heading compact"><div><p class="eyebrow">YOUR PORTFOLIO</p><h1>Workspaces</h1><p class="subheading">Projects and courses in one place.</p></div><button class="quick-add" id="newWorkspaceTop">+ New workspace</button></div>
           <div class="filter-bar" id="filterBar"><button class="filter active" data-filter="all">Active</button><button class="filter" data-filter="project">Projects</button><button class="filter" data-filter="course">Courses</button><button class="filter" data-filter="attention">Needs attention</button><button class="filter" data-filter="completed">Completed</button></div>
@@ -91,7 +92,7 @@
         </section>
 
         <section class="view" id="tasksView">
-          <div class="page-heading compact"><div><p class="eyebrow">TASKS</p><h1>Keep work moving.</h1><p class="subheading" id="taskOverviewSummary"></p></div><button class="quick-add" id="taskOverviewAdd">+ Add task</button></div>
+          <div class="page-heading compact"><div><h1>Tasks</h1><p class="subheading" id="taskOverviewSummary"></p></div><button class="quick-add" id="taskOverviewAdd">+ Add task</button></div>
           <div class="filter-bar task-filter-bar" id="taskFilterBar"><button class="filter active" data-task-filter="today">Today</button><button class="filter" data-task-filter="upcoming">Upcoming</button><button class="filter" data-task-filter="overdue">Overdue</button><button class="filter" data-task-filter="no-date">No date</button><button class="filter" data-task-filter="completed">Completed</button><button class="filter" data-task-filter="all">All open</button></div>
           <section class="panel task-overview-panel"><div class="task-list" id="taskOverviewList"></div></section>
         </section>
@@ -104,17 +105,18 @@
         <section class="view workspace-view" id="detailView">
           <div class="detail-top"><button class="back-button" data-view="workspaces">← All workspaces</button><div class="detail-actions" id="detailActions"></div></div>
           <div class="project-hero" id="projectHero"></div>
-          <div class="detail-tabs" id="detailTabs"><button class="detail-tab active" data-tab="overview">Overview</button><button class="detail-tab" data-tab="notes">Notes</button><button class="detail-tab" data-tab="timeline">Timeline</button><button class="detail-tab" data-tab="resources">Resources</button></div>
+          <div class="detail-tabs" id="detailTabs"><button class="detail-tab active" data-tab="overview">Overview</button><button class="detail-tab" data-tab="board">Board</button><button class="detail-tab" data-tab="experiments">Experiments</button><button class="detail-tab" data-tab="literature">Literature</button><button class="detail-tab" data-tab="activity">Activity</button><button class="detail-tab" data-tab="notes">Notes</button><button class="detail-tab" data-tab="timeline">Timeline</button><button class="detail-tab" data-tab="resources">Resources</button></div>
           <div id="detailBody"></div>
         </section>
       </main>
     </div>
 
     <section class="auth-gate" id="authGate" hidden aria-labelledby="authTitle">
+      <canvas aria-hidden="true"></canvas>
       <div class="auth-card">
         <a class="brand auth-brand" href="#" aria-label="juno"><span class="brand-mark">j</span><span>juno</span></a>
         <p class="eyebrow">PRIVATE RESEARCH DESK</p>
-        <h1 id="authTitle">Your work, kept together.</h1>
+        <h1 id="authTitle">Your research desk.</h1>
         <p>Sign in to view your projects, research notes, deadlines, and weekly plan.</p>
         <button class="google-button" id="googleSignIn"><span class="google-g">G</span>Continue with Google</button>
         <p class="auth-status" id="authStatus">Your dashboard is private to your account.</p>
@@ -133,7 +135,9 @@
       <section class="modal" role="dialog" aria-modal="true" aria-labelledby="workspaceEditorTitle">
         <button class="close-modal" id="closeWorkspaceEditor" aria-label="Close">×</button>
         <p class="eyebrow">WORKSPACE SETTINGS</p><h2 id="workspaceEditorTitle">Edit workspace</h2>
-        <form id="workspaceEditorForm"><label>Name<input id="editWorkspaceName" required maxlength="80" /></label><label>Type<select id="editWorkspaceKind"><option value="project">Research project</option><option value="course">Course</option></select></label><label>State<select id="editWorkspaceState"><option value="on_track">On track</option><option value="needs_attention">Needs attention</option><option value="paused">Paused</option><option value="finished">Finished</option></select></label><label>Workspace color<input id="editWorkspaceColor" type="color" value="#799b7c" /></label><label>Objective<input id="editWorkspaceGoal" maxlength="160" /></label><label>Current phase<input id="editWorkspacePhase" maxlength="80" placeholder="e.g. Data analysis" /></label><label>Authors / collaborators<input id="editWorkspaceAuthors" maxlength="160" placeholder="Separate names with commas" /></label><label>Tags<input id="editWorkspaceTags" maxlength="160" placeholder="e.g. fieldwork, manuscript, urgent" /></label><label>Next deadline<input id="editWorkspaceDeadline" type="date" /></label><button class="submit-button" type="submit">Save workspace</button></form>
+        <form id="workspaceEditorForm"><label>Name<input id="editWorkspaceName" required maxlength="80" /></label><label>Type<select id="editWorkspaceKind"><option value="project">Research project</option><option value="course">Course</option></select></label><label>State<select id="editWorkspaceState"><option value="on_track">On track</option><option value="needs_attention">Needs attention</option><option value="paused">Paused</option><option value="finished">Finished</option></select></label><label>Workspace color<input id="editWorkspaceColor" type="color" value="#799b7c" /></label><label>Objective<input id="editWorkspaceGoal" maxlength="160" /></label><label>Research question<input id="researchQuestion" maxlength="500" /></label>
+          <label>Next action<input id="nextAction" maxlength="240" /></label>
+          <label>Current phase<input id="editWorkspacePhase" maxlength="80" placeholder="e.g. Data analysis" /></label><label>Authors / collaborators<input id="editWorkspaceAuthors" maxlength="160" placeholder="Separate names with commas" /></label><label>Tags<input id="editWorkspaceTags" maxlength="160" placeholder="e.g. fieldwork, manuscript, urgent" /></label><label>Next deadline<input id="editWorkspaceDeadline" type="date" /></label><button class="submit-button" type="submit">Save workspace</button></form>
       </section>
     </div>
 
@@ -182,7 +186,7 @@
       <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <button class="close-modal" id="closeModal" aria-label="Close">×</button>
         <p class="eyebrow" id="modalKicker">QUICK CAPTURE</p><h2 id="modalTitle">Add a task</h2>
-        <form id="quickAddForm"><label>Task<input id="taskName" required placeholder="What needs doing?" /></label><label>Workspace<select id="taskWorkspace"></select></label><label>Due date <input id="taskDue" type="date" /></label><label>Priority<select id="taskPriority"><option value="medium">Medium</option><option value="high">High</option><option value="low">Low</option></select></label><label>Tags<input id="taskTags" maxlength="160" placeholder="Separate tags with commas" /></label><label class="checkbox-label"><input id="taskFocus" type="checkbox" /> Add to today's focus</label><button class="submit-button" type="submit">Add task</button></form>
+        <form id="quickAddForm"><label>Task<input id="taskName" required placeholder="What needs doing?" /></label><label>Workspace<select id="taskWorkspace" required></select></label><label>Due date <input id="taskDue" type="date" /></label><label>Priority<select id="taskPriority"><option value="medium">Medium</option><option value="high">High</option><option value="low">Low</option></select></label><label>Tags<input id="taskTags" maxlength="160" placeholder="Separate tags with commas" /></label><label class="checkbox-label"><input id="taskFocus" type="checkbox" /> Add to today's focus</label><button class="submit-button" type="submit">Add task</button></form>
       </section>
     </div>
     <input id="imageUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden />
@@ -190,6 +194,11 @@
     <div class="toast" id="toast" role="status"></div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
+    <dialog id="recordDialog" aria-labelledby="recordHeading"></dialog>
+    <script src="storage.js"></script>
+    <script src="desk.js"></script>
+    <script src="planner.js"></script>
+    <script src="research.js"></script>
     <script src="app.js"></script>
   </body>
 </html>
