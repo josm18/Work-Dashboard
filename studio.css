@@ -68,3 +68,21 @@
 .sidebar .workspace-link {min-width:0}
 .sidebar .workspace-link span:last-child {min-width:0}
 body .sidebar {overflow-x:hidden}
+
+#feedView {max-width:1060px}
+.feed-list {display:grid;gap:14px;margin:18px 0}
+.feed-card header,.feed-card small,.paper-preview small {color:var(--muted);font-size:12px}
+.feed-card time,.feed-card header b {color:var(--primary);font-weight:700;margin-right:10px}
+.feed-card h2 {margin:10px 0 6px;font-size:21px;line-height:1.35}
+.feed-card h2 a,.paper-preview a {color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.feed-card h2 a:hover,.paper-preview a:hover {color:var(--primary);text-decoration:underline}
+.feed-card p {line-height:1.65;overflow-wrap:anywhere;max-width:85ch}
+.feed-card .feed-reason {padding:10px 14px;border-radius:10px;background:var(--wash);font-size:13px}
+.feed-reason strong {color:var(--primary);margin-right:8px}
+.feed-card summary {font-size:14px;font-weight:600}
+.feed-card footer {margin:14px 0 0}
+.feed-card footer small {margin-left:auto}
+.paper-preview {display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:13px 0}
+.paper-preview a {display:block;font-size:14px;font-weight:600;line-height:1.4;margin-top:3px}
+#feedTopic {max-width:min(310px,75vw)}
+#feedView .page-heading {flex-wrap:wrap}

@@ -33,28 +33,6 @@ let cloudEnabled = false;
 let cloudSaveTimer = null;
 let cloudVersion = null;
 let cloudConflict = null;
-let researchDigestTimer = null;
-
-// Review this list once per year against the chosen journal-ranking source. The
-// feed deliberately stores ISSNs rather than trying to infer a journal's quartile
-// from article metadata, which neither Crossref nor OpenAlex provides.
-const researchDigestSources = [
-  {track:'Evolution & population genomics',issn:'0737-4038'}, // Molecular Biology and Evolution
-  {track:'Evolution & population genomics',issn:'0962-1083'}, // Molecular Ecology
-  {track:'Evolution & population genomics',issn:'0014-3820'}, // Evolution
-  {track:'Evolution & population genomics',issn:'1759-6653'}, // Genome Biology and Evolution
-  {track:'Evolution & population genomics',issn:'1088-9051'}, // Genome Research
-  {track:'Evolution & population genomics',issn:'1476-4687'}, // Nature
-  {track:'Evolution & population genomics',issn:'1095-9203'}, // Science
-  {track:'AI',issn:'2522-5839'}, // Nature Machine Intelligence
-  {track:'AI',issn:'0004-3702'}, // Artificial Intelligence
-  {track:'AI',issn:'1532-4435'}, // Journal of Machine Learning Research
-  {track:'AI',issn:'0885-6125'}, // Machine Learning
-  {track:'AI',issn:'0162-8828'} // IEEE Transactions on Pattern Analysis and Machine Intelligence
-];
-const researchDigestCacheKey = 'fieldwork-research-digest-v2';
-const researchDigestRefreshMs = 5*60*60*1000;
-
 function parseLegacyTaskDue(value){
   const label=String(value||'').trim(); if(!label || /^(no date|when resumed)$/i.test(label))return '';
   const today=new Date(); if(/^today$/i.test(label))return localDateKey(today); if(/^tomorrow$/i.test(label)){today.setDate(today.getDate()+1);return localDateKey(today);}
@@ -84,6 +62,7 @@ function hasCloudConfig(){ const config=cloudConfig(); return Boolean(window.jun
 function setAppAccess(granted, message=''){
   document.getElementById('appShell').classList.toggle('locked',!granted);
   document.getElementById('authGate').hidden=granted;
+  if(granted)startFeed();else resetFeed();
   if(message) document.getElementById('authStatus').textContent=message;
 }
 function setSyncStatus(label, color='#70a46f'){ const status=document.getElementById('syncStatus'); if(!status)return; status.title=label; status.querySelector('span:last-child').textContent=label; status.querySelector('.status-dot').style.background=color; }
@@ -181,39 +160,6 @@ function renderTaskOverview(){
   document.querySelectorAll('[data-task-filter]').forEach(button=>button.classList.toggle('active',button.dataset.taskFilter===taskFilter));
 }
 function taskHtmlForOverview(task){ return taskHtml(task,task.workspace,true,true); }
-function digestCycleKey(){ return String(Math.floor(Date.now()/researchDigestRefreshMs)); }
-function digestRandom(seed){ let value=0; for(const char of seed)value=(value*31+char.charCodeAt(0))>>>0; return ()=>{value=(value*1664525+1013904223)>>>0;return value/4294967296;}; }
-function selectDigestPapers(papers){
-  const random=digestRandom(digestCycleKey()); const unique=[...new Map(papers.filter(item=>item.title&&item.doi).map(item=>[item.doi,item])).values()];
-  const pick=(items,count)=>[...items].sort(()=>random()-.5).slice(0,count);
-  const evolution=pick(unique.filter(item=>item.track==='Evolution & population genomics'),5);
-  const ai=pick(unique.filter(item=>item.track==='AI'),5);
-  return [...evolution,...ai].sort(()=>random()-.5);
-}
-function selectDigestSources(){ const random=digestRandom(`${digestCycleKey()}-sources`); const select=track=>researchDigestSources.filter(source=>source.track===track).sort(()=>random()-.5).slice(0,2); return [...select('Evolution & population genomics'),...select('AI')]; }
-function showDigestHeadline(papers,index=0){ const copy=document.getElementById('researchDigestCopy'); const paper=papers[index]; if(!copy||!paper)return; copy.textContent=`${paper.title} — ${paper.author} · ${paper.journal}`; copy.classList.remove('cycling'); void copy.offsetWidth; copy.classList.add('cycling'); }
-function renderResearchDigest(papers, status=''){
-  digestPapers=rankDigest(papers || []); papers=digestPapers; renderDigestWidget();
-  if(currentView==='literature' && !document.querySelector('#literatureView details[open],#comparison table')) renderResearch();
-  const copy=document.getElementById('researchDigestCopy'); const menu=document.getElementById('researchDigestMenu'); if(!copy||!menu)return;
-  clearInterval(researchDigestTimer); if(!papers?.length){ copy.textContent=status || 'Research digest unavailable'; menu.innerHTML=`<p class="digest-feed-note">${escapeHtml(status || 'We could not load recent papers. Please try again later.')}</p>`; return; }
-  showDigestHeadline(papers); let index=0; researchDigestTimer=setInterval(()=>{index=(index+1)%papers.length;showDigestHeadline(papers,index);},7000);
-  menu.innerHTML=`<p class="digest-menu-heading">RECENT PAPERS · EVOLUTION, POPULATION GENOMICS & AI</p>${papers.map((paper,index)=>`<button class="save-paper" data-save-paper="${index}">Save</button><a class="digest-paper" href="https://doi.org/${encodeURIComponent(paper.doi)}" target="_blank" rel="noopener noreferrer"><strong>${escapeHtml(paper.title)}</strong><span>${escapeHtml(paper.author)} · ${escapeHtml(paper.journal)}</span></a>`).join('')}<p class="digest-feed-note">A rotating selection of ten papers, refreshed every five hours, from the dashboard’s curated Q1 source list. Journal rankings should be reviewed annually.</p>`;
-}
-function readDigestCache(){ try { const cached=JSON.parse(localStorage.getItem(researchDigestCacheKey)); return cached?.cachedAt&&Date.now()-cached.cachedAt<researchDigestRefreshMs&&Array.isArray(cached.papers)?cached:null; } catch { return null; } }
-async function loadResearchDigest(){
-  const cached=readDigestCache(); if(cached){ renderResearchDigest(cached.papers); return; }
-  const since=new Date(); since.setDate(since.getDate()-120); const from=localDateKey(since);
-  try {
-    const responses=await Promise.allSettled(selectDigestSources().map(async source=>{
-      const url=`https://api.crossref.org/journals/${source.issn}/works?filter=from-pub-date:${from},type:journal-article&select=DOI,title,author,container-title&rows=12&sort=published&order=desc`;
-      const response=await fetch(url,{headers:{Accept:'application/json'}}); if(!response.ok)throw new Error('Metadata request failed'); const payload=await response.json();
-      return (payload.message?.items||[]).map(item=>({track:source.track,doi:item.DOI,title:item.title?.[0]?.trim(),author:item.author?.[0]?.family?.trim() || 'Unknown author',journal:item['container-title']?.[0]?.trim() || 'Journal'}));
-    }));
-    const papers=selectDigestPapers(responses.filter(result=>result.status==='fulfilled').flatMap(result=>result.value)); if(!papers.length)throw new Error('No recent articles found');
-    localStorage.setItem(researchDigestCacheKey,JSON.stringify({cachedAt:Date.now(),papers})); renderResearchDigest(papers);
-  } catch(error) { console.warn('Research digest unavailable:',error); renderResearchDigest([], 'Recent-paper metadata is unavailable right now.'); }
-}
 function renderHome() { renderFocus(); renderCards(); renderDesk(); }
 function renderPortfolio(){ const list=data.workspaces.filter(w=>{ if(workspaceFilter==='completed') return w.status==='completed'; if(w.status==='completed') return false; if(workspaceFilter==='all') return true; return workspaceFilter==='attention'?needsAttention(w):w.kind===workspaceFilter; }); document.getElementById('portfolioList').innerHTML=list.length?list.map(w=>{const pct=progress(w);const next=nextWorkspaceDeadline(w);return `<article class="portfolio-row" data-open-workspace="${w.id}" style="--accent:${w.accent};${healthStyle(w)}"><div class="portfolio-title"><span class="portfolio-dot"></span><div><h3>${w.icon?esc(w.icon)+" ":""}${escapeHtml(w.name)}</h3><p>${titleCase(w.kind)} · ${escapeHtml(w.phase)}</p></div></div><span class="health">${workspaceStateLabel(w)}</span><div class="row-progress"><div class="progress-text"><span>PROGRESS</span><span>${pct}%</span></div><div class="progress-track"><div class="progress-bar" style="width:${pct}%;background:${w.accent}"></div></div></div><div class="row-date">${next?`Next deadline<br><strong>${fmtDate(next.date)}</strong>`:w.status==='completed'?`Finished<br><strong>${fmtDate(w.completedAt)}</strong>`:'<strong>No deadline</strong>'}</div><span class="row-arrow">›</span></article>`}).join(''):`<p class="portfolio-empty">${workspaceFilter==='completed'?'No completed workspaces yet.':'Nothing in this view.'}</p>`;
 }
@@ -290,9 +236,11 @@ function renderDetail(){ const w=getWs(); if(!w)return; document.getElementById(
 function noteCard(n){return `<article class="note-card ${n.id===activeNoteId?'active':''}" data-open-note="${n.id}"><p class="note-date">${escapeHtml(n.date)}</p><h3>${escapeHtml(n.title)}</h3><p>${escapeHtml(n.body)}</p><button data-open-note="${n.id}">Open note →</button></article>`;}
 function escapeHtml(str=''){return String(str).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
 function applyTheme(){ const dark=data.theme==='dark'; document.body.classList.toggle('dark-theme',dark); const toggle=document.getElementById('themeToggle'); toggle.textContent=dark?'☀':'☾'; toggle.setAttribute('aria-label',dark?'Enable light mode':'Enable dark mode'); toggle.title=dark?'Enable light mode':'Enable dark mode'; }
-function renderAll(){ applyTheme();renderSidebar();renderHome();renderPortfolio();renderTaskOverview();renderExtra();if(currentView==='detail')renderDetail(); renderStudioExtras(); }
+function renderAll(){ syncFeed();applyTheme();renderSidebar();renderHome();renderPortfolio();renderTaskOverview();renderExtra();if(currentView==='detail')renderDetail(); renderStudioExtras(); }
 
 function openView(view){
+  byId('researchDigestMenu').hidden=true;
+  byId('researchDigestButton').setAttribute('aria-expanded','false');
   if(view!=='paper')resetReader();
   if(view==='paper')byId('detailBody').replaceChildren();
   else byId('paperView').replaceChildren();
@@ -488,5 +436,4 @@ document.getElementById('searchInput').addEventListener('input',e=>renderSearchR
 document.addEventListener('submit',e=>{if(e.target.id==='referenceForm'){e.preventDefault();addReference();}});
 setupVisuals();
 renderAll();
-loadResearchDigest();
 initializeCloud();

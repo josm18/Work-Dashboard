@@ -24,7 +24,8 @@ function setupVisuals() {
     'M4 3v18M9 3v18M14 4l6 16',
     'M4 20v-7m8 7V4m8 16V9',
     'M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v6l4 2',
-    'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'
+    'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    'M3 4h15v16H4q-1 0-1-2V4M18 8h3v10q0 2-3 2M7 8h7M7 12h7M7 16h4'
   ];
   document.querySelectorAll('.nav-link').forEach((el,i)=>{
     el.title=el.textContent;

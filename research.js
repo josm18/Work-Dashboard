@@ -45,7 +45,7 @@ function discoveryForm() {
     <form class="filters tools" id="discoveryForm">
     ${field('topic','Keywords',prefs.topic,'search','required')}
     ${field('journal','Journal ISSN (optional)',prefs.journal,'text','placeholder="0737-4038" pattern="[0-9]{4}-[0-9]{3}[0-9Xx]"')}
-    ${field('from','Published since',prefs.from||shiftDay(today(),-120),'date','required')}
+    ${field('from','Published since',shiftDay(today(),-29),'date','required')}
     ${field('order','Sort by',prefs.order,['Relevance','Newest'])}
     <button class="quick-add">Find papers</button></form>
     <div id="foundPapers" aria-live="polite"></div></details>`;
@@ -60,7 +60,7 @@ document.addEventListener('submit',async e=>{
   submit.disabled=true;
   target.textContent='Searching Crossref…';
   const params=new URLSearchParams({
-    'query.bibliographic':options.topic,filter:'from-pub-date:'+options.from+',type:journal-article',
+    'query.bibliographic':options.topic,filter:'from-pub-date:'+options.from+',until-pub-date:'+today()+',type:journal-article',
     rows:'20',sort:options.order==='Newest'?'published':'relevance',order:'desc'
   });
   const path=options.journal?'journals/'+encodeURIComponent(options.journal)+'/':'';
@@ -224,8 +224,7 @@ function renderResearch() {
   const states=papers?['Inbox','To read','Reading','Reviewed']:['Planned','Running','Completed','Failed','Paused'];
   view.innerHTML=heading(title,subtitle,button('+ '+label,action,'','quick-add'))+
     `<div class="tools filters">${field('query','Search',query,'search') }${notes?'':field('status','Status',status,['All',...states])}</div>
-    ${list}<p class="empty" hidden>No matches.</p>`+(papers?discoveryForm():'')+
-    (papers?`<h2>Discover</h2><p>Recent papers from the research digest</p>${digestPapers.map((p,i)=>`<div class="row searchable"><div>${external('https://doi.org/'+p.doi,p.title)}<small>${esc(p.journal)} · ${esc(p.author)}</small></div>${button('Save','digest',i)}</div>`).join('')||empty('No digest available right now.') }`:'');
+    ${list}<p class="empty" hidden>No matches.</p>`+(papers?discoveryForm():'');
   function filter() {
     const term=view.querySelector('[name=query]').value.trim().toLowerCase();
     const stage=view.querySelector('[name=status]')?.value||'All';
@@ -246,7 +245,7 @@ Object.assign(actions,{
     });
   },
   found:index=>editPaper('',discovered[index]),
-  readPaper,note:newNote,experiment:editExperiment,paper:id=>editPaper(id),digest:index=>editPaper('',digestPapers[index]),
+  readPaper,note:newNote,experiment:editExperiment,paper:id=>editPaper(id),
   markdown:()=>{
     const n=currentNote();
     const refs=n.references?.map(r=>'['+r.title+']('+r.url+')').join('\n')||'';
@@ -274,11 +273,6 @@ Object.assign(actions,{
   }
 });
 document.addEventListener('input',e=>{ if(e.target.matches('#noteTitle,#noteEditor')) autosaveNote(); });
-document.addEventListener('click',e=>{
-  const save=e.target.closest('[data-save-paper]');
-  if(save) actions.digest(save.dataset.savePaper);
-});
-
 let activePaperId=null;
 function readPaper(id){
   if(!data.papers.some(p=>p.id===id))return;

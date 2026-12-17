@@ -4,22 +4,11 @@ function paperFields(p){
     field('readingMinutes','Estimated minutes',p.readingMinutes,'number','min="1"')+
     Object.entries(comparisonFields).map(([k,label])=>field(k,label,p[k],'textarea')).join('')+'</details>';
 }
-function rankDigest(papers){
-  const words=(data.interests||'').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);
-  const score=p=>words.filter(s=>p.title.toLowerCase().includes(s)).length;
-  return [...papers].sort((a,b)=>score(b)-score(a));
-}
-function renderDigestWidget(){
-  const target=byId('digestWidget');
-  if(!target)return;
-  target.innerHTML=`<div class="panel-heading"><h2>Research digest</h2>${button('Interests','interests')}</div>`+
-    digestPapers.slice(0,3).map((p,i)=>button(p.title,'digest',i,'line')).join('')+(digestPapers.length?'':empty('No recent papers available.'));
-}
 function libraryTools(){
   const pending=data.papers.filter(p=>p.status!=='Reviewed');
   const estimated=pending.reduce((sum,p)=>sum+Number(p.readingMinutes||0),0);
   byId('literatureView').querySelector('.page-heading').insertAdjacentHTML('afterend',
-    `<div class="tools">${button('+ DOI','doi')}${button('+ PDF','pdf')}${button('Compare papers','compare')}${button('Zotero import','zotero')}${button('BibTeX','bibtex')}${button('Interests','interests')}</div>
+    `<div class="tools">${button('Paper feed','showFeed','','quick-add')}${button('+ DOI','doi')}${button('+ PDF','pdf')}${button('Compare papers','compare')}${button('Zotero import','zotero')}${button('BibTeX','bibtex')}${button('Interests','interests')}</div>
     <p>${pending.length} unread · ${estimated} min estimated across ${pending.filter(p=>p.readingMinutes).length} timed papers</p><div id="comparison"></div>`);
 }
 function comparison(){
@@ -177,9 +166,6 @@ function showReader(p){
 }
 Object.assign(actions,{
   compare:comparison,zotero:()=>pickFile('.json',zoteroImport),bibtex:exportBib,
-  interests:()=>editRecord('Digest interests',field('topics','Comma-separated title keywords',data.interests),v=>{
-    data.interests=v.topics;renderResearchDigest(digestPapers);
-  }),
   doi:()=>editRecord('Crossref lookup',field('doi','DOI or DOI URL','','text','required'),v=>{lookupDOI(v.doi);}),
   pdf:()=>pickFile('.pdf',pdfMetadata),
   openPDF:()=>{

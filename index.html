@@ -30,6 +30,7 @@
           <button class="nav-link" data-view="insights">Insights</button>
           <button class="nav-link" data-view="deleted">Recovery</button>
           <button class="nav-link" data-view="studio">Research</button>
+          <button class="nav-link" data-view="feed">Paper feed</button>
         </nav>
         <div class="sidebar-label">WORKSPACES</div>
         <div class="workspace-nav" id="workspaceNav"></div>
@@ -46,7 +47,7 @@
           <button class="menu-button" id="menuButton" aria-label="Open navigation">☰</button>
           <div class="breadcrumb" id="breadcrumb">
             <button class="research-digest" id="researchDigestButton" aria-expanded="false" aria-controls="researchDigestMenu">
-              <span class="research-digest-label">RESEARCH DIGEST</span>
+              <span class="research-digest-label">PAPER FEED</span>
               <span class="research-digest-copy" id="researchDigestCopy">Loading recent papers…</span>
             </button>
             <section class="research-digest-menu" id="researchDigestMenu" hidden aria-label="Recent research papers"></section>
@@ -98,6 +99,7 @@
         <section class="view" id="runView"></section>
         <section class="view" id="experimentsView"></section>
         <section class="view" id="paperView"></section>
+        <section class="view" id="feedView"></section>
         <section class="view" id="literatureView"></section>
         <section class="view" id="insightsView"></section>
         <section class="view" id="workspacesView">
@@ -221,6 +223,7 @@
     <script src="library.js"></script>
     <script src="writing.js"></script>
     <script src="review.js"></script>
+    <script src="feed.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

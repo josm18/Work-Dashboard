@@ -14,14 +14,26 @@ chrome.stdio[4].setEncoding('utf8').on('data',d=>{
  for(const p of parts){const m=JSON.parse(p);if(m.id)cb[m.id](m.result||m.error);if(m.method==='Runtime.exceptionThrown'){failures++;console.error(m.params.exceptionDetails.exception?.description)}}
 });
 function call(method,params={}){return new Promise(r=>{cb[++id]=r;chrome.stdio[3].write(JSON.stringify({id,method,params,sessionId})+'\0')})}
-const timer=setTimeout(()=>{chrome.kill();process.exit(1)},45000);
+const timer=setTimeout(()=>{chrome.kill();process.exit(1)},process.env.JUNO_LIVE_FEED?150000:45000);
 try{
 const {targetId}=await call('Target.createTarget',{url:'about:blank'});
 sessionId=(await call('Target.attachToTarget',{targetId,flatten:true})).sessionId;
-await call('Runtime.enable');await call('Network.enable');await call('Network.setBlockedURLs',{urls:['https://fonts.*','https://cdn.jsdelivr.net/npm/@supabase/*','https://api.crossref.org/*','https://api.open-meteo.com/*']});
+await call('Runtime.enable');await call('Network.enable');await call('Network.setBlockedURLs',{urls:['https://fonts.*','https://cdn.jsdelivr.net/npm/@supabase/*',...(process.env.JUNO_LIVE_FEED?[]:['https://api.crossref.org/*','https://www.ebi.ac.uk/*']),'https://api.open-meteo.com/*']});
 await call('Page.navigate',{url:'http://127.0.0.1:'+server.address().port});
 await new Promise(r=>setTimeout(r,1400));
 const run=async fn=>{const out=await call('Runtime.evaluate',{expression:'('+fn+')()',awaitPromise:true,returnByValue:true});if(out.exceptionDetails){failures++;console.error(out.exceptionDetails.exception.description)}else console.log(out.result.value)};
+if(process.env.JUNO_LIVE_FEED){
+  await run(async()=>{
+    openView('feed');
+    for(let i=0;i<80&&feed.loading;i++)await new Promise(r=>setTimeout(r,500));
+    const summary=[today(),feed.notice,feed.rows.length,digestPapers.length,...new Set(feed.rows.map(r=>r.source))];
+    if(!digestPapers.length)return summary;
+    const old=window.confirm;window.confirm=()=>true;
+    try{semanticFeed();}finally{window.confirm=old;}
+    for(let i=0;i<150&&feed.worker;i++)await new Promise(r=>setTimeout(r,500));
+    return [...summary,feed.modelStatus,feed.similarities.size];
+  });
+}
 await run(()=>{
   if(hasCloudConfig()||data.workspaces.length!==6)throw Error('Local mode or workspaces');
   return ['Local dashboard',byId('widgets').childElementCount];
@@ -165,11 +177,39 @@ await run(()=>{
   validateBackup(JSON.parse(JSON.stringify(data)));
   return 'Timer expiry, capture, monthly report and schema';
 });
+await run(async()=>{
+  const original=window.fetch;
+  const first=feedSince();
+  const valid={DOI:'10.1010/a',title:['Genome-wide association results'],published:{'date-parts':[first.split('-').map(Number)]}};
+  const euro={doi:'10.1010/A',title:valid.title[0],abstractText:'Polygenic adaptation',firstPublicationDate:first};
+  const seen=[];
+  window.fetch=async url=>{
+    seen.push(decodeURIComponent(url));
+    if(url.includes('crossref.org'))return Response.json({message:{items:[valid]}});
+    return Response.json({resultList:{result:[euro,{...euro,title:'GWAS today',doi:'10.1010/b',firstPublicationDate:today()},
+      {...euro,title:'GWAS prior',doi:'10.1010/old',firstPublicationDate:shiftDay(first,-1)},
+      {...euro,title:'GWAS future',doi:'10.1010/future',firstPublicationDate:shiftDay(today(),1)}]}});
+  };
+  try{
+    openView('feed');await loadResearchDigest(true);
+    if(digestPapers.length!==2||seen.some(url=>!url.includes(first)||!url.includes(today())||url.includes('Urban Heat')))throw Error('Feed range or privacy');
+    const key='10.1010/a',merged=digestPapers.find(p=>p.doi===key);
+    if(!merged.source.includes('+')||merged.hits.length<2)throw Error('Metadata merge');
+    actions.feedMode('Newest');
+    if(document.querySelector('.feed-card time').dateTime!==today())throw Error('Feed sort');
+    actions.togglePaper(key);
+    if(document.querySelectorAll('.feed-card').length!==1)throw Error('Dismiss');
+    actions.togglePaper(key);actions.feedSave(key);
+    byId('recordDialog').querySelector('form').requestSubmit();await Promise.resolve();
+    if(digestPapers.some(x=>x.doi===key)||currentView!=='paper')throw Error('Feed save');
+    return '30-day boundary, duplicate metadata, relevance, newest, hide, save';
+  }finally{window.fetch=original;}
+});
 for(const width of [1440,390]){
   await call('Emulation.setDeviceMetricsOverride',{width,height:840,deviceScaleFactor:1,mobile:width<600});
   await run(()=>{
     const results=[];
-    for(const view of ['home','planner','studio','insights','literature','notebook','experiments']){
+    for(const view of ['home','feed','planner','studio','insights','literature','notebook','experiments']){
       openView(view);results.push([view,document.body.scrollWidth-innerWidth]);
     }
     if(results.some(([,overflow])=>overflow>0))throw Error(JSON.stringify(results));
