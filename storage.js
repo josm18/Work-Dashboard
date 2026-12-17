@@ -126,7 +126,7 @@ async function changeAccount(user) {
   setAppAccess(false,user?'Loading your dashboard…':'Sign in to open your dashboard.');
   document.querySelectorAll('.modal-backdrop').forEach(el=>el.hidden=true);
   document.getElementById('recordDialog').close();
-  for (const id of ['recordDialog','notebookView','experimentsView','literatureView','plannerView','insightsView','searchResults']) {
+  for (const id of ['recordDialog','paperView','notebookView','experimentsView','literatureView','plannerView','insightsView','searchResults']) {
     document.getElementById(id).replaceChildren();
   }
   document.querySelectorAll('form').forEach(form=>form.reset());

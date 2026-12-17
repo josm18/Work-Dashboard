@@ -103,6 +103,7 @@ function rememberVersion(note) {
   note.versions.length=Math.min(20,note.versions.length);
 }
 function autosaveNote() {
+  if(currentView==='paper')return savePaperNotes();
   const note=currentNote();
   if(!note || !byId('noteEditor')) return;
   if(!byId('noteEditor').dataset.edited || Date.now()-note.updatedAt>60000) rememberVersion(note);
@@ -156,15 +157,18 @@ function editPaper(id,source) {
   const fields=field('title','Paper title',p.title,'text','required')+field('doi','DOI or DOI URL',p.doi)+
     field('author','Authors',p.author)+field('journal','Journal',p.journal)+field('published','Publication date',p.published,'date')+
     field('url','PDF or library link',p.url,'url')+field('status','Reading status',p.status,['Inbox','To read','Reading','Reviewed'])+
-    '<fieldset><legend>Workspaces</legend>'+workspaceOptions().map(([key,name])=>`<label class="choice"><input name="projects" value="${esc(key)}" type="checkbox" ${selected.includes(key)?'checked':''}>${esc(name)}</label>`).join('')+'</fieldset>'+
-    field('notes','Reading notes',p.notes??noteTemplates.literature.body,'textarea','rows="8"');
+    '<fieldset><legend>Workspaces</legend>'+workspaceOptions().map(([key,name])=>`<label class="choice"><input name="projects" value="${esc(key)}" type="checkbox" ${selected.includes(key)?'checked':''}>${esc(name)}</label>`).join('')+'</fieldset>';
   editRecord(item?'Edit paper':'Save paper',fields,(values,form)=>{
     values.doi=doiKey(values.doi);
     if(values.doi && data.papers.some(other=>other!==item && doiKey(other.doi)===values.doi)) return 'This DOI is already in your library.';
     values.projects=form.getAll('projects');
     values.completedAt=values.status==='Reviewed'?p.completedAt||today():null;
     if(item) Object.assign(item,values);
-    else data.papers.unshift({...values,id:uid()});
+    else {
+      const paper={...values,id:uid(),notes:noteTemplates.literature.body};
+      data.papers.unshift(paper);
+      queueMicrotask(()=>readPaper(paper.id));
+    }
     for(const key of values.projects) logActivity(getWs(key),values.status+' · '+values.title);
     byId('researchDigestMenu').hidden=true;
   },item?()=>removeRecord('papers',item):null);
@@ -181,8 +185,8 @@ function records(kind,w) {
     const meta=papers?[item.author,item.journal,item.published,...item.projects.map(id=>getWs(id)?.name)]:[getWs(item.workspace)?.name,item.date,item.result,item.next];
     const links=papers?external(item.doi?'https://doi.org/'+item.doi:'','DOI')+external(item.url,'Library'):external(item.script,'Script')+external(item.output,'Output');
     return `<article class="row searchable" data-status="${esc(item.status)}" data-search="${esc(JSON.stringify(item).toLowerCase())}">
-      <div><small>${esc(item.status)}</small><strong>${esc(item.title)}</strong><small>${esc(meta.filter(Boolean).join(' · '))}</small>
-      <div class="tools">${links}</div>${note?noteLink(note):''}</div>${button('Edit',papers?'paper':'experiment',item.id)}</article>`;
+      <div><small>${esc(item.status)}</small><strong>${papers?button(item.title,'readPaper',item.id,'paper-title'):esc(item.title)}</strong><small>${esc(meta.filter(Boolean).join(' · '))}</small>
+      <div class="tools">${papers?button('Open notes','readPaper',item.id):''}${links}</div>${note?noteLink(note):''}</div>${button('Edit',papers?'paper':'experiment',item.id)}</article>`;
   }).join('');
   return `<div class="panel">${html||empty(papers?'Save a paper from the digest or add one by hand.':'No experiments recorded yet.')}</div>`;
 }
@@ -230,7 +234,7 @@ Object.assign(actions,{
     });
   },
   found:index=>editPaper('',discovered[index]),
-  note:newNote,experiment:editExperiment,paper:id=>editPaper(id),digest:index=>editPaper('',digestPapers[index]),
+  readPaper,note:newNote,experiment:editExperiment,paper:id=>editPaper(id),digest:index=>editPaper('',digestPapers[index]),
   markdown:()=>{
     const n=currentNote();
     const refs=n.references?.map(r=>'['+r.title+']('+r.url+')').join('\n')||'';
@@ -262,3 +266,41 @@ document.addEventListener('click',e=>{
   const save=e.target.closest('[data-save-paper]');
   if(save) actions.digest(save.dataset.savePaper);
 });
+
+let activePaperId=null;
+function readPaper(id){
+  if(!data.papers.some(p=>p.id===id))return;
+  activePaperId=id;
+  closeSearchModal();
+  byId('researchDigestMenu').hidden=true;
+  openView('paper');
+}
+function savePaperNotes(){
+  const paper=data.papers.find(p=>p.id===activePaperId);
+  if(!paper)return;
+  paper.notes=byId('noteEditor').value;
+  paper.updatedAt=Date.now();
+  byId('draftStatus').textContent=saveData()?'Saved on device':'Check storage';
+}
+function renderPaper(){
+  const paper=data.papers.find(p=>p.id===activePaperId);
+  if(!paper)return openView('literature');
+  const meta=[paper.author,paper.journal,paper.published,...paper.projects.map(id=>getWs(id)?.name)];
+  byId('paperView').innerHTML=`<article class="reading-page">
+    <div class="tools">${button('← Literature','library')}${button('Edit details','paper',paper.id)}
+      ${external(paper.doi?'https://doi.org/'+paper.doi:'','DOI')} ${external(paper.url,'Library')}</div>
+    <p class="eyebrow">${esc(paper.status)}</p><h1>${esc(paper.title)}</h1>
+    <p class="subheading">${esc(meta.filter(Boolean).join(' · '))}</p>
+    <div class="tools"><h2>Reading notes</h2><small id="draftStatus">Autosave on</small>
+      <button class="soft" id="previewNote">Preview</button>
+      <button class="soft" id="exportPaper">Export Markdown</button></div>
+    <textarea id="noteEditor" class="note-editor note-markdown-editor" aria-label="Reading notes"></textarea>
+    <article class="note-preview" id="notePreview" hidden></article>
+  </article>`;
+  byId('noteEditor').value=paper.notes||'';
+  setupPageEditor();
+  byId('exportPaper').onclick=()=>{
+    const contents=['# '+paper.title,meta.filter(Boolean).join(' · '),paper.doi,paper.url,paper.notes];
+    downloadFile(new Blob([contents.filter(Boolean).join('\n\n')],{type:'text/markdown'}),paper.title+'.md');
+  };
+}

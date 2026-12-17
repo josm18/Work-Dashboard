@@ -17,6 +17,7 @@
         <a class="brand" href="#home" data-view="home" aria-label="Fieldwork home">
           <span class="brand-mark">j</span><span>juno</span>
         </a>
+        <button id="foldSidebar" aria-controls="sidebar"></button>
         <nav class="main-nav" aria-label="Primary navigation">
           <button class="nav-link active" data-view="home">Today</button>
           <button class="nav-link" data-view="planner">Planner</button>
@@ -30,11 +31,11 @@
         </nav>
         <div class="sidebar-label">WORKSPACES</div>
         <div class="workspace-nav" id="workspaceNav"></div>
-        <button class="new-workspace" id="newWorkspaceBtn">+ New workspace</button>
+        <button class="new-workspace" id="newWorkspaceBtn" aria-label="New workspace" title="New workspace"><b>+</b> <span>New workspace</span></button>
         <div class="sidebar-bottom">
           <div class="sync-status" id="syncStatus"><span class="status-dot"></span><span>Local preview</span></div>
           <button class="profile-button" id="profileButton" aria-label="Connect your account"><span class="avatar" id="profileInitial">A</span><span class="profile-name" id="profileName">Connect cloud</span><span class="chevron">⌄</span></button>
-          <button class="sign-out-button" id="signOutButton" hidden>Sign out</button>
+          <button class="sign-out-button" id="signOutButton" title="Sign out" aria-label="Sign out" hidden>Sign out</button>
         </div>
       </aside>
 
@@ -59,6 +60,7 @@
           <header class="horizon">
             <canvas aria-hidden="true"></canvas>
             <div><p id="dayStamp"></p><h1 id="greeting"></h1><div id="brief"></div></div>
+            <a id="weather" href="https://open-meteo.com/" target="_blank" rel="noreferrer" hidden></a>
           </header>
           <section class="panel home-board">
             <div class="panel-heading"><h2>Task board</h2><button class="soft" data-add-task="">+ Add task</button></div>
@@ -87,10 +89,11 @@
         <section class="view" id="plannerView"></section>
         <section class="view" id="notebookView"></section>
         <section class="view" id="experimentsView"></section>
+        <section class="view" id="paperView"></section>
         <section class="view" id="literatureView"></section>
         <section class="view" id="insightsView"></section>
         <section class="view" id="workspacesView">
-          <div class="page-heading compact"><div><p class="eyebrow">YOUR PORTFOLIO</p><h1>Workspaces</h1><p class="subheading">Projects and courses in one place.</p></div><button class="quick-add" id="newWorkspaceTop">+ New workspace</button></div>
+          <div class="page-heading compact"><div><p class="eyebrow">YOUR PORTFOLIO</p><h1>Workspaces</h1><p class="subheading">Projects and courses in one place.</p></div><button class="quick-add" id="newWorkspaceTop"><b>+</b> <span>New workspace</span></button></div>
           <div class="filter-bar" id="filterBar"><button class="filter active" data-filter="all">Active</button><button class="filter" data-filter="project">Projects</button><button class="filter" data-filter="course">Courses</button><button class="filter" data-filter="attention">Needs attention</button><button class="filter" data-filter="completed">Completed</button></div>
           <div class="portfolio-list" id="portfolioList"></div>
         </section>
@@ -139,7 +142,7 @@
       <section class="modal" role="dialog" aria-modal="true" aria-labelledby="workspaceEditorTitle">
         <button class="close-modal" id="closeWorkspaceEditor" aria-label="Close">×</button>
         <p class="eyebrow">WORKSPACE SETTINGS</p><h2 id="workspaceEditorTitle">Edit workspace</h2>
-        <form id="workspaceEditorForm"><label>Name<input id="editWorkspaceName" required maxlength="80" /></label><label>Type<select id="editWorkspaceKind"><option value="project">Research project</option><option value="course">Course</option></select></label><label>State<select id="editWorkspaceState"><option value="on_track">On track</option><option value="needs_attention">Needs attention</option><option value="paused">Paused</option><option value="finished">Finished</option></select></label><label>Workspace color<input id="editWorkspaceColor" type="color" value="#799b7c" /></label><label>Objective<input id="editWorkspaceGoal" maxlength="160" /></label><label>Research question<input id="researchQuestion" maxlength="500" /></label>
+        <form id="workspaceEditorForm"><label>Name<input id="editWorkspaceName" required maxlength="80" /></label><label>Icon<input id="editWorkspaceIcon" maxlength="24" placeholder="Emoji or initials" list="iconChoices" /></label><label>Type<select id="editWorkspaceKind"><option value="project">Research project</option><option value="course">Course</option></select></label><label>State<select id="editWorkspaceState"><option value="on_track">On track</option><option value="needs_attention">Needs attention</option><option value="paused">Paused</option><option value="finished">Finished</option></select></label><label>Workspace color<input id="editWorkspaceColor" type="color" value="#799b7c" /></label><label>Objective<input id="editWorkspaceGoal" maxlength="160" /></label><label>Research question<input id="researchQuestion" maxlength="500" /></label>
           <label>Next action<input id="nextAction" maxlength="240" /></label>
           <label>Current phase<input id="editWorkspacePhase" maxlength="80" placeholder="e.g. Data analysis" /></label><label>Authors / collaborators<input id="editWorkspaceAuthors" maxlength="160" placeholder="Separate names with commas" /></label><label>Tags<input id="editWorkspaceTags" maxlength="160" placeholder="e.g. fieldwork, manuscript, urgent" /></label><label>Next deadline<input id="editWorkspaceDeadline" type="date" /></label><button class="submit-button" type="submit">Save workspace</button></form>
       </section>
@@ -182,7 +185,7 @@
       <section class="modal" role="dialog" aria-modal="true" aria-labelledby="workspaceModalTitle">
         <button class="close-modal" id="closeWorkspaceModal" aria-label="Close">×</button>
         <p class="eyebrow">NEW WORKSPACE</p><h2 id="workspaceModalTitle">Start a project or course</h2>
-        <form id="workspaceForm"><label>Start from<select id="workspaceTemplate"><option value="custom">Blank workspace</option><option value="literature">Literature review</option><option value="experiment">Experiment / fieldwork</option><option value="manuscript">Manuscript</option><option value="course">Course study plan</option></select></label><label>Name<input id="workspaceName" required maxlength="80" placeholder="e.g. Thesis literature review" /></label><label>Type<select id="workspaceKind"><option value="project">Research project</option><option value="course">Course</option></select></label><label>What is it for?<input id="workspaceGoal" maxlength="160" placeholder="A concise objective" /></label><label>First deadline <input id="workspaceDeadline" type="date" /></label><button class="submit-button" type="submit">Create workspace</button></form>
+        <form id="workspaceForm"><label>Start from<select id="workspaceTemplate"><option value="custom">Blank workspace</option><option value="literature">Literature review</option><option value="experiment">Experiment / fieldwork</option><option value="manuscript">Manuscript</option><option value="course">Course study plan</option></select></label><label>Name<input id="workspaceName" required maxlength="80" placeholder="e.g. Thesis literature review" /></label><label>Icon<input id="workspaceIcon" maxlength="24" placeholder="Emoji or initials" list="iconChoices" /></label><label>Type<select id="workspaceKind"><option value="project">Research project</option><option value="course">Course</option></select></label><label>What is it for?<input id="workspaceGoal" maxlength="160" placeholder="A concise objective" /></label><label>First deadline <input id="workspaceDeadline" type="date" /></label><button class="submit-button" type="submit">Create workspace</button></form>
       </section>
     </div>
 
@@ -198,6 +201,7 @@
     <div class="toast" id="toast" role="status"></div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
+    <datalist id="iconChoices"><option value="&#128300;"></option><option value="&#129516;"></option><option value="&#128218;"></option><option value="&#127891;"></option><option value="&#128202;"></option><option value="&#127793;"></option><option value="&#128187;"></option><option value="&#128221;"></option><option value="&#128640;"></option><option value="&#127757;"></option></datalist>
     <dialog id="recordDialog" aria-labelledby="recordHeading"></dialog>
     <script src="storage.js"></script>
     <script src="desk.js"></script>

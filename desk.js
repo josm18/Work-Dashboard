@@ -11,6 +11,9 @@ const empty = text => `<p class="empty">${esc(text)}</p>`;
 const parseTags = value => [...new Set(value.split(',').map(tag=>tag.trim().replace(/^#/,'')).filter(Boolean))];
 
 function setupVisuals() {
+  setupSidebar();
+  refreshWeather();
+  setInterval(refreshWeather, 15*60*1000);
   const paths=[
     'M3 10 12 3l9 7v11H3Z M9 21v-8h6v8',
     'M3 5h18v16H3Z M7 3v4m10-4v4M3 10h18',
@@ -23,6 +26,8 @@ function setupVisuals() {
     'M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v6l4 2'
   ];
   document.querySelectorAll('.nav-link').forEach((el,i)=>{
+    el.title=el.textContent;
+    el.setAttribute('aria-label',el.title);
     el.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[i]+'"/></svg>');
   });
   document.querySelectorAll('.horizon canvas,.auth-gate canvas').forEach(canvas=>{
@@ -162,11 +167,12 @@ function renderDesk() {
   if(reminders.length>4) byId('reminderList').insertAdjacentHTML('beforeend',
     '<details><summary>Show '+(reminders.length-4)+' more deadlines</summary>'+reminders.slice(4).join('')+'</details>');
   const notes=allNotes().slice(0,3).map(noteLink).join('');
-  const papers=data.papers.filter(p=>p.status!=='Reviewed').slice(0,3).map(p=>button(p.title,'paper',p.id,'line')).join('');
+  const papers=data.papers.filter(p=>p.status!=='Reviewed').slice(0,3).map(p=>button(p.title,'readPaper',p.id,'line')).join('');
   byId('resume').innerHTML=`<section class="panel"><h2>Recent notes</h2>${notes||empty('No notes yet.')}</section>
     <section class="panel"><h2>Reading queue</h2>${papers||button('Browse papers →','library')}</section>`;
 }
 function renderExtra() {
+  if(currentView==='paper')renderPaper();
   if(currentView==='planner') renderPlanner();
   if(currentView==='deleted') renderTrash();
   if(currentView==='insights') renderInsights();
@@ -185,7 +191,8 @@ function removeRecord(key,item,workspace,note) {
   data.trash.unshift({id:uid(),key,item,index,workspace:workspace?.id,note:note?.id,date:today()});
   list.splice(index,1);
   saveData();
-  if(key==='workspaces') openView('workspaces');
+  if(key==='papers' && currentView==='paper')openView('literature');
+  else if(key==='workspaces') openView('workspaces');
   else renderAll();
   toast('Moved to Deleted items');
   return true;
@@ -335,3 +342,45 @@ document.addEventListener('keydown',e=>{
     if(!byId('recordDialog').open && !cloudConflict) openSearchModal();
   }
 });
+
+function setupSidebar(){
+  const toggle=byId('foldSidebar');
+  const key='juno:compactSidebar';
+  function fold(compact){
+    byId('appShell').classList.toggle('compact-nav',compact);
+    toggle.title=compact?'Expand sidebar':'Collapse sidebar';
+    toggle.setAttribute('aria-label',toggle.title);
+    toggle.setAttribute('aria-expanded',String(!compact));
+    toggle.textContent=compact?'»':'«';
+  }
+  try{fold(localStorage.getItem(key)==='yes');}catch{fold(false);}
+  toggle.onclick=()=>{
+    const compact=!byId('appShell').classList.contains('compact-nav');
+    fold(compact);
+    try{localStorage.setItem(key,compact?'yes':'no');}catch{ /* Session only */ }
+  };
+}
+function readIcon(id){
+  const value=byId(id).value.trim();
+  const segments=Array.from(new Intl.Segmenter().segment(value),part=>part.segment);
+  return segments.slice(0,/^[a-z0-9]/i.test(value)?2:1).join('');
+}
+function workspaceIcon(w){
+  return w.icon||w.name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
+}
+async function refreshWeather(){
+  const el=byId('weather');
+  try{
+    const response=await fetch('https://api.open-meteo.com/v1/forecast?latitude=41.3874&longitude=2.1686&current=temperature_2m,weather_code,is_day&timezone=Europe%2FMadrid',{signal:AbortSignal.timeout(9000)});
+    if(!response.ok)throw Error();
+    const {current}=await response.json();
+    const {weather_code:code,temperature_2m:temp}=current;
+    if(!Number.isFinite(temp)||!Number.isFinite(code))throw Error();
+    const condition=code===0?(current.is_day?'☀ Clear':'☾ Clear'):code===1?'Mostly clear':
+      code===2?'Partly cloudy':code===3?'☁ Overcast':code<=48?'Fog':code<=57?'Drizzle':
+      code<=67?'Rain':code<=77?'Snow':code<=82?'Showers':code<=86?'Snow showers':'Thunderstorms';
+    el.innerHTML=`<strong>Barcelona · ${Math.round(temp)}°C</strong><span>${condition}</span><small>Open-Meteo ↗</small>`;
+    el.title='Barcelona local time · '+current.time.replace('T',' ');
+    el.hidden=false;
+  }catch{el.hidden=true;}
+}
