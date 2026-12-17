@@ -8,9 +8,11 @@ Open `index.html` in a browser, or serve this folder with any static-file server
 
 ## Current capabilities
 
+- Drag tasks between To do, In progress and Done on Today or a workspace board. Use the status menu on touch screens or with a keyboard. Click a title to edit it. Today includes all active workspaces.
 - Today shows priorities, scheduled sessions, deadlines and active projects. Ctrl/Cmd + K opens search.
 - Planner supports day, week and month views. Select an open task or drag it to a day to schedule time. Weekly assignments retain the original morning and afternoon selections.
 - Workspaces include a task board, milestones, resources, activity, experiments and linked papers.
+- In a note, use + to insert a block or press / on an empty line to select a heading, bullet, numbered item, checklist or callout. Enter continues lists. Press Enter on an empty item to end the list. Switch to Markdown for direct editing. Notes with fenced code open in Markdown mode.
 - Notebook supports daily and decision templates, Markdown export, autosave and up to 20 previous versions per note. Link pages with `[[Note title]]`. Preview loads KaTeX for dollar-delimited math and highlight.js for fenced code on demand.
 - Literature supports Crossref discovery, DOI deduplication, multiple workspace links and reading notes.
 - Insights uses Monday through Sunday and dated completions. Checked sessions count their scheduled duration. Earlier tasks without completion dates have no weekly attribution.

@@ -90,6 +90,7 @@ function noteLink(note) {
   return `<button class="line" data-search-workspace="${esc(note.workspace.id)}" data-search-note="${esc(note.id)}">${esc(note.title)}<small>${esc(note.workspace.name)} · ${esc(note.date)}</small></button>`;
 }
 function noteTools() {
+  setupPageEditor();
   const note=currentNote();
   const links=allNotes().filter(n=>n.body.includes('[['+note.title+']]'));
   byId('noteEditor').insertAdjacentHTML('beforebegin',`<div class="tools">${button('Export Markdown','markdown')}
@@ -191,11 +192,7 @@ function projectSection(w) {
     return rows.join('')||empty('New task completions and research updates will appear here.');
   }
   if(activeTab==='board') {
-    const stages=['To do','In progress','Done'];
-    return `<button class="quick-add" data-add-task="${w.id}">+ Add task</button><div class="board">${stages.map(stage=>{
-      const tasks=w.tasks.filter(t=>(t.done?'Done':t.stage||'To do')===stage);
-      return `<section class="panel"><h2>${stage}</h2>${tasks.map(t=>`<div class="board-task">${taskHtml(t,w,false,true)}${field('stage','Move to',stage,stages,'data-stage="'+t.id+'"')}</div>`).join('')}</section>`;
-    }).join('')}</div>`;
+    return `<button class="quick-add" data-add-task="${w.id}">+ Add task</button>${taskBoard([w])}`;
   }
   const papers=activeTab==='literature';
   return button(papers?'+ Add paper':'+ Experiment',papers?'paper':'experiment','','quick-add')+records(activeTab,w);
@@ -264,13 +261,4 @@ document.addEventListener('input',e=>{ if(e.target.matches('#noteTitle,#noteEdit
 document.addEventListener('click',e=>{
   const save=e.target.closest('[data-save-paper]');
   if(save) actions.digest(save.dataset.savePaper);
-});
-document.addEventListener('change',e=>{
-  if(!e.target.matches('[data-stage]')) return;
-  const w=getWs();
-  const t=w.tasks.find(t=>t.id===e.target.dataset.stage);
-  setTaskDone(w,t,e.target.value==='Done');
-  t.stage=e.target.value;
-  saveData();
-  renderAll();
 });

@@ -135,6 +135,7 @@ function setTaskDone(w,task,done) {
   logActivity(w,(done?'Completed · ':'Reopened · ')+task.title);
 }
 function renderDesk() {
+  byId('homeBoard').innerHTML=taskBoard(activeWorkspaces(),true);
   const now=new Date();
   const name=cloudUser?.user_metadata?.full_name?.split(' ')[0] || (cloudUser?'':'Jose');
   byId('greeting').textContent=`Good ${now.getHours()<12?'morning':now.getHours()<18?'afternoon':'evening'}${name?', '+name:''}.`;
