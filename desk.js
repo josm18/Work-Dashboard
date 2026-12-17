@@ -23,7 +23,8 @@ function setupVisuals() {
     'M9 3h6m-5 0v7L3 21h18L14 10V3M7 15h10',
     'M4 3v18M9 3v18M14 4l6 16',
     'M4 20v-7m8 7V4m8 16V9',
-    'M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v6l4 2'
+    'M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v6l4 2',
+    'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'
   ];
   document.querySelectorAll('.nav-link').forEach((el,i)=>{
     el.title=el.textContent;
@@ -133,11 +134,14 @@ function logActivity(workspace,title) {
   data.activity.unshift({workspace:workspace.id,title,date:today()});
 }
 function setTaskDone(w,task,done) {
-  if(task.done===done) return;
+  if(Boolean(task.done)===done)return true;
+  if(done && blockedBy(w,task)){toast('Complete the prerequisite first');return false;}
+  if(done)repeatTask(w,task);
   task.done=done;
   task.completedAt=done?today():null;
   task.stage=done?'Done':'To do';
   logActivity(w,(done?'Completed · ':'Reopened · ')+task.title);
+  return true;
 }
 function renderDesk() {
   byId('homeBoard').innerHTML=taskBoard(activeWorkspaces(),true);
@@ -191,7 +195,8 @@ function removeRecord(key,item,workspace,note) {
   data.trash.unshift({id:uid(),key,item,index,workspace:workspace?.id,note:note?.id,date:today()});
   list.splice(index,1);
   saveData();
-  if(key==='papers' && currentView==='paper')openView('literature');
+  if(key==='experiments' && currentView==='run')openView('experiments');
+  else if(key==='papers' && currentView==='paper')openView('literature');
   else if(key==='workspaces') openView('workspaces');
   else renderAll();
   toast('Moved to Deleted items');
@@ -244,7 +249,7 @@ async function exportBackup() {
 }
 function validateBackup(value) {
   if(!value || !Array.isArray(value.workspaces)) throw Error('Invalid dashboard');
-  const keys=['workspaces','tasks','notes','dates','references','resources','images','experiments','papers','blocks','activity','trash'];
+  const keys=['workspaces','tasks','notes','dates','references','resources','images','experiments','papers','blocks','activity','trash','registry','edges','sessions'];
   function check(item) {
     if(!item || typeof item!=='object') return;
     for(const [key,val] of Object.entries(item)) {
@@ -287,7 +292,10 @@ async function importBackup(file) {
     }
     const remap=id=>ids.get(id)||id;
     const merged=structuredClone(data);
-    for(const key of ['workspaces','experiments','papers','blocks','trash','activity']) {
+    remapResearch(snapshot,merged,remap);
+    if(!merged.layout&&snapshot.layout)merged.layout=snapshot.layout;
+    if(!merged.interests&&snapshot.interests)merged.interests=snapshot.interests;
+    for(const key of ['workspaces','experiments','papers','blocks','trash','activity','registry','sessions','edges']) {
       for(const item of snapshot[key]) {
         if(item.workspace) item.workspace=remap(item.workspace);
         if(item.linkedNote) {

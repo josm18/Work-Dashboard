@@ -83,6 +83,7 @@ function renderPlanner() {
     <div class="today-grid lower"><section class="panel"><h2>Open tasks</h2><p>Drag to a day or select a task to schedule it.</p><div class="scroll-list">
     ${tasks.map((task,i)=>`<button class="line" draggable="true" data-slot="${i}">${esc(task.title)}<small>${esc(task.workspace.name)} · ${taskDueLabel(task.dueDate)}</small></button>`).join('')||empty('No open tasks.')}</div></section>
     <section class="panel"><h2>Weekly assignments</h2><div class="week-controls"><button id="previousWeek">‹</button><span id="weekRange"></span><button id="nextWeek">›</button></div><div id="weekPlanner"></div></section></div>`;
+  calendarTools();
   plannerWeekOffset=Math.round((new Date(monday(calendarDate))-new Date(monday(today())))/604800000);
   renderWeekPlanner();
   byId('plannerView').querySelectorAll('[data-slot]').forEach(el=>{
@@ -128,6 +129,7 @@ function renderInsights() {
     <section class="panel"><h2>Time by workspace</h2>${workload||empty('No sessions planned.')}</section>
     <section class="panel"><h2>Still open through Sunday</h2>${list(open.filter(t=>t.dueDate<=days[6]).map(t=>t.title))}</section>
     <section class="panel"><h2>Due next week</h2>${list(open.filter(t=>t.dueDate>days[6] && t.dueDate<=shiftDay(start,13)).map(t=>t.title))}</section></div>`;
+  renderReview();
 }
 Object.assign(actions,{
   block:day=>editBlock(day),

@@ -65,7 +65,7 @@ function normalizeData(candidate){
   const saved = candidate && Array.isArray(candidate.workspaces) ? candidate : structuredClone(initialData);
   if(!['light','dark'].includes(saved.theme)) saved.theme='light';
   saved.workspaces.forEach(workspace => { if(!workspace.status) workspace.status='active'; if(!Array.isArray(workspace.images)) workspace.images=[]; if(!Array.isArray(workspace.tags)) workspace.tags=[]; if(!Array.isArray(workspace.notes)) workspace.notes=[]; if(!Array.isArray(workspace.dates)) workspace.dates=[]; if(!Array.isArray(workspace.resources)) workspace.resources=[]; workspace.notes.forEach(note=>{if(!Array.isArray(note.references))note.references=[];}); (workspace.tasks||[]).forEach(task=>{ if(!task.priority)task.priority='medium'; if(!Array.isArray(task.tags))task.tags=[]; if(!Array.isArray(task.subtasks))task.subtasks=[]; if(!task.description)task.description=''; if(task.dueDate==null)task.dueDate=parseLegacyTaskDue(task.due); task.due=taskDueLabel(task.dueDate); }); });
-  for (const key of ['trash','experiments','papers','blocks','activity']) saved[key] ||= [];
+  for (const key of ['trash','experiments','papers','blocks','activity','registry','edges','sessions']) saved[key] ||= [];
   for (const workspace of saved.workspaces) workspace.tasks ||= [];
   if(!saved.weekPlan) saved.weekPlan=structuredClone(initialData.weekPlan);
   Object.values(saved.weekPlan).forEach(plan => { if(!('morning' in plan)){ plan.morning=plan.workspace||''; plan.afternoon=''; delete plan.workspace;  } });
@@ -193,8 +193,8 @@ function selectDigestPapers(papers){
 function selectDigestSources(){ const random=digestRandom(`${digestCycleKey()}-sources`); const select=track=>researchDigestSources.filter(source=>source.track===track).sort(()=>random()-.5).slice(0,2); return [...select('Evolution & population genomics'),...select('AI')]; }
 function showDigestHeadline(papers,index=0){ const copy=document.getElementById('researchDigestCopy'); const paper=papers[index]; if(!copy||!paper)return; copy.textContent=`${paper.title} — ${paper.author} · ${paper.journal}`; copy.classList.remove('cycling'); void copy.offsetWidth; copy.classList.add('cycling'); }
 function renderResearchDigest(papers, status=''){
-  digestPapers=papers || [];
-  if(currentView==='literature' && !document.querySelector('#literatureView details[open]')) renderResearch();
+  digestPapers=rankDigest(papers || []); papers=digestPapers; renderDigestWidget();
+  if(currentView==='literature' && !document.querySelector('#literatureView details[open],#comparison table')) renderResearch();
   const copy=document.getElementById('researchDigestCopy'); const menu=document.getElementById('researchDigestMenu'); if(!copy||!menu)return;
   clearInterval(researchDigestTimer); if(!papers?.length){ copy.textContent=status || 'Research digest unavailable'; menu.innerHTML=`<p class="digest-feed-note">${escapeHtml(status || 'We could not load recent papers. Please try again later.')}</p>`; return; }
   showDigestHeadline(papers); let index=0; researchDigestTimer=setInterval(()=>{index=(index+1)%papers.length;showDigestHeadline(papers,index);},7000);
@@ -245,6 +245,10 @@ function renderMarkdown(value=''){
       return '<pre><code class="language-'+escapeHtml(language.trim().replace(/[^a-z0-9-]/gi,''))+'">'+escapeHtml(code.join('\n'))+'</code></pre>';
     }).join('');
   }
+  if(/^\|.*\|[ \t]*$/m.test(value)){
+    const parts=value.split(/(^\|[^\n]*\|[ \t]*(?:\n\|[^\n]*\|[ \t]*)*)/m);
+    return parts.map((part,i)=>!part.trim()?'':i%2?markdownTable(part):renderMarkdown(part)).join('');
+  }
   let html='',list='';
   function switchList(next){
     if(next===list)return;
@@ -253,6 +257,9 @@ function renderMarkdown(value=''){
     if(list)html+='<'+list+'>';
   }
   for(const line of String(value).split('\n')){
+    if(line==='---'){switchList('');html+='<hr>';continue;}
+    const image=line.match(/^!\[([^\]]*)\]\((https:\/\/[^\s]+)\)$/);
+    if(image&&safeExternalUrl(image[2])){switchList('');html+='<img loading="lazy" referrerpolicy="no-referrer" alt="'+esc(image[1])+'" src="'+esc(image[2])+'">';continue;}
     const {type,text,prefix}=parsePageLine(line);
     const body=inlineMarkdown(text);
     switchList(type==='number'?'ol':type==='bullet'?'ul':'');
@@ -283,12 +290,13 @@ function renderDetail(){ const w=getWs(); if(!w)return; document.getElementById(
 function noteCard(n){return `<article class="note-card ${n.id===activeNoteId?'active':''}" data-open-note="${n.id}"><p class="note-date">${escapeHtml(n.date)}</p><h3>${escapeHtml(n.title)}</h3><p>${escapeHtml(n.body)}</p><button data-open-note="${n.id}">Open note →</button></article>`;}
 function escapeHtml(str=''){return String(str).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
 function applyTheme(){ const dark=data.theme==='dark'; document.body.classList.toggle('dark-theme',dark); const toggle=document.getElementById('themeToggle'); toggle.textContent=dark?'☀':'☾'; toggle.setAttribute('aria-label',dark?'Enable light mode':'Enable dark mode'); toggle.title=dark?'Enable light mode':'Enable dark mode'; }
-function renderAll(){ applyTheme();renderSidebar();renderHome();renderPortfolio();renderTaskOverview();renderExtra();if(currentView==='detail')renderDetail(); }
+function renderAll(){ applyTheme();renderSidebar();renderHome();renderPortfolio();renderTaskOverview();renderExtra();if(currentView==='detail')renderDetail(); renderStudioExtras(); }
 
 function openView(view){
+  if(view!=='paper')resetReader();
   if(view==='paper')byId('detailBody').replaceChildren();
   else byId('paperView').replaceChildren();
-  currentView=view; document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===`${view}View`)); document.querySelectorAll('.nav-link').forEach(b=>b.classList.toggle('active',b.dataset.view===(view==='paper'?'literature':view))); document.getElementById('sidebar').classList.remove('open'); window.scrollTo({top:0,behavior:'smooth'}); renderAll(); }
+  currentView=view; document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===`${view}View`)); document.querySelectorAll('.nav-link').forEach(b=>b.classList.toggle('active',b.dataset.view===(view==='paper'?'literature':view==='run'?'experiments':view))); document.getElementById('sidebar').classList.remove('open'); window.scrollTo({top:0,behavior:'smooth'}); renderAll(); }
 function openWorkspace(id){activeWorkspace=id;activeTab='overview';currentView='detail';openView('detail');}
 function toast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2200);}
 function openModal(workspace=currentView==='detail'?activeWorkspace:null){
@@ -360,6 +368,7 @@ function deleteTask(workspaceId,taskId){ removeRecord('tasks',getWs(workspaceId)
 function openTaskEditor(workspaceId,taskId){
   const workspace=getWs(workspaceId); const task=workspace?.tasks.find(item=>item.id===taskId); if(!task)return;
   editingTask={workspaceId,taskId};
+  taskRules(workspace,task);
   document.getElementById('taskEditorTitle').textContent=`Edit task · ${workspace.name}`;
   document.getElementById('editTaskTitle').value=task.title;
   document.getElementById('editTaskDue').value=task.dueDate || '';
@@ -377,6 +386,7 @@ function saveTaskEditor(){
   const workspace=getWs(editingTask.workspaceId); const task=workspace?.tasks.find(item=>item.id===editingTask.taskId); const title=document.getElementById('editTaskTitle').value.trim();
   if(!workspace || !task || !title)return;
   const dueDate=document.getElementById('editTaskDue').value;
+  if(!saveRules(workspace,task))return;
   const original=task.subtasks || [];
   const priorDone=Object.fromEntries(original.filter(item=>typeof item==='object').map(item=>[item.title,item.done]));
   task.title=title; task.dueDate=dueDate; task.due=taskDueLabel(dueDate); task.priority=document.getElementById('editTaskPriority').value; task.tags=parseTags(document.getElementById('editTaskTags').value); task.description=document.getElementById('editTaskDescription').value.trim(); task.focus=document.getElementById('editTaskFocus').checked;
@@ -397,7 +407,7 @@ function renderSearchResults(query){
   const researchHits=term?[...data.papers,...data.experiments].filter(item=>[item.title,item.notes,item.doi,item.result,item.parameters].join(' ').toLowerCase().includes(term)):[];
   document.getElementById('searchResults').innerHTML=!term?'<p class="portfolio-empty">Search workspace names, tasks, notes, tags, and resources.</p>':results.length?results.slice(0,30).map(result=>`<button class="search-result" data-search-workspace="${result.workspaceId}" ${result.noteId?`data-search-note="${result.noteId}"`:''} ${result.tab?`data-search-tab="${result.tab}"`:''}><span>${result.type}</span><strong>${escapeHtml(result.title)}</strong><small>${escapeHtml(result.detail)}</small></button>`).join(''):(researchHits.length?'':'<p class="portfolio-empty">No matches found.</p>');
   for(const item of researchHits.slice(0,20)) {
-    const action=data.papers.includes(item)?'readPaper':'experiment';
+    const action=data.papers.includes(item)?'readPaper':'run';
     byId('searchResults').insertAdjacentHTML('beforeend',button(item.title,action,item.id,'line'));
   }
 }
@@ -459,8 +469,8 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#previousWeek')){plannerWeekOffset-=1;renderWeekPlanner();}
   if(e.target.closest('#nextWeek')){plannerWeekOffset+=1;renderWeekPlanner();}
 });
-document.addEventListener('change',e=>{if(e.target.matches('[data-task]')){const w=getWs(e.target.dataset.workspace);const task=w.tasks.find(t=>t.id===e.target.dataset.task);setTaskDone(w,task,e.target.checked);saveData();renderAll();toast(task.done?'Task marked complete':'Task reopened');} if(e.target.matches('[data-plan-date]')){const {planDate,planField}=e.target.dataset;data.weekPlan[planDate] ||= {morning:'',afternoon:''};data.weekPlan[planDate][planField]=e.target.value;saveData();toast('Week plan saved');} if(e.target.matches('#imageUpload')){const file=e.target.files?.[0];if(file)uploadImageToWorkspace(file);e.target.value='';} if(e.target.matches('#workspaceTemplate'))applyWorkspaceTemplate();});
-document.getElementById('quickAddForm').addEventListener('submit',e=>{e.preventDefault();const title=document.getElementById('taskName').value.trim();const workspace=document.getElementById('taskWorkspace').value;const due=document.getElementById('taskDue').value;const focus=document.getElementById('taskFocus').checked;if(!title)return;getWs(workspace).tasks.push({id:`t${Date.now()}`,title,done:false,due:taskDueLabel(due),dueDate:due||'',focus,priority:document.getElementById('taskPriority').value,tags:parseTags(document.getElementById('taskTags').value),description:'',subtasks:[]});saveData();e.target.reset();closeModal();renderAll();toast('Task added');});
+document.addEventListener('change',e=>{if(e.target.matches('[data-task]')){const w=getWs(e.target.dataset.workspace);const task=w.tasks.find(t=>t.id===e.target.dataset.task);if(!setTaskDone(w,task,e.target.checked)){e.target.checked=task.done;return;}saveData();renderAll();toast(task.done?'Task marked complete':'Task reopened');} if(e.target.matches('[data-plan-date]')){const {planDate,planField}=e.target.dataset;data.weekPlan[planDate] ||= {morning:'',afternoon:''};data.weekPlan[planDate][planField]=e.target.value;saveData();toast('Week plan saved');} if(e.target.matches('#imageUpload')){const file=e.target.files?.[0];if(file)uploadImageToWorkspace(file);e.target.value='';} if(e.target.matches('#workspaceTemplate'))applyWorkspaceTemplate();});
+document.getElementById('quickAddForm').addEventListener('submit',e=>{e.preventDefault();const title=document.getElementById('taskName').value.trim();const workspace=document.getElementById('taskWorkspace').value;const due=document.getElementById('taskDue').value;const focus=document.getElementById('taskFocus').checked;if(!title)return;getWs(workspace).tasks.push({id:`t${Date.now()}`,title,repeat:byId('taskRepeat').value,done:false,due:taskDueLabel(due),dueDate:due||'',focus,priority:document.getElementById('taskPriority').value,tags:parseTags(document.getElementById('taskTags').value),description:'',subtasks:[]});saveData();e.target.reset();closeModal();renderAll();toast('Task added');});
 document.getElementById('modalBackdrop').addEventListener('click',e=>{if(e.target.id==='modalBackdrop')closeModal();});
 document.getElementById('workspaceModalBackdrop').addEventListener('click',e=>{if(e.target.id==='workspaceModalBackdrop')closeWorkspaceModal();});
 document.getElementById('workspaceForm').addEventListener('submit',e=>{e.preventDefault();createWorkspaceFromForm();});

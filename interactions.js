@@ -6,6 +6,7 @@ function taskBoard(workspaces,showWorkspace=false){
     lanes[index].push(`<article class="move-card" draggable="true" data-project="${esc(w.id)}" data-card="${esc(task.id)}">
       ${showWorkspace?`<small>${esc(w.name)}</small>`:''}
       <button class="card-title" data-edit-task="${esc(task.id)}" data-task-workspace="${esc(w.id)}">${esc(task.title)}</button>
+      ${blockedBy(w,task)?'<small>Waiting for '+esc(blockedBy(w,task).title)+'</small>':''}
       <footer><span class="${taskDateState(task)}">${task.priority==='high'?'High &middot; ':''}${esc(taskDueLabel(task.dueDate))}</span>
       ${showWorkspace?'':`<button class="delete-task" data-delete-task="${esc(task.id)}" data-task-workspace="${esc(w.id)}">Delete</button>`}
       <select aria-label="Move ${esc(task.title)}">${taskStages.map((stage,i)=>`<option ${i===index?'selected':''}>${stage}</option>`).join('')}</select></footer>
@@ -19,7 +20,7 @@ function moveCard(card,stage){
   const w=getWs(card.dataset.project);
   const task=w?.tasks.find(t=>t.id===card.dataset.card);
   if(!task || !taskStages.includes(stage) || stage===card.closest('[data-lane]').dataset.lane)return;
-  setTaskDone(w,task,stage==='Done');
+  if(!setTaskDone(w,task,stage==='Done')){renderAll();return;}
   task.stage=stage;
   saveData();
   renderAll();
@@ -90,6 +91,7 @@ function setupPageEditor(){
     input.focus();
     input.setSelectionRange(pos,pos);
   }
+  let dragged;
   function addRow(line,after){
     const row=document.createElement('div');
     row.className='page-row';
@@ -107,6 +109,27 @@ function setupPageEditor(){
       row.querySelector('span').textContent=({text:'T',bullet:'•',number:'1.',check:'☑',callout:'!'})[type]||'H'+(Number(type[1])-1);
     }
     styleBlock(parsePageLine(line));
+    const grip=document.createElement('button');
+    grip.type='button';grip.draggable=true;grip.textContent=':';
+    grip.title='Drag to move block or press Alt + arrow keys';grip.className='grip';
+    row.append(grip);
+    grip.ondragstart=e=>{dragged=row;e.dataTransfer.setData('application/juno-block','move');};
+    grip.ondragend=()=>{dragged=null;};
+    grip.onkeydown=e=>{
+      if(!e.altKey)return;
+      if(e.key==='ArrowUp')row.previousElementSibling?.before(row);
+      else if(e.key==='ArrowDown')row.nextElementSibling?.after(row);
+      else return;
+      e.preventDefault();grip.focus();saveBlocks();
+    };
+    row.ondragover=e=>{if(dragged)e.preventDefault();};
+    row.ondrop=e=>{
+      if(!dragged||dragged===row)return;
+      e.preventDefault();
+      if(e.clientY<row.getBoundingClientRect().top+row.offsetHeight/2)row.before(dragged);
+      else row.after(dragged);
+      saveBlocks();
+    };
     if(after)after.after(row);
     else blocks.append(row);
     function changeType(type){
@@ -114,7 +137,17 @@ function setupPageEditor(){
       focusRow(row,input.value.length);
       saveBlocks();
     }
-    kind.onchange=()=>changeType(kind.value);
+    for(const name of Object.keys(insertions))kind.add(new Option(name,name));
+    kind.onchange=()=>{
+      if(!Object.hasOwn(insertions,kind.value))return changeType(kind.value);
+      const value=insertions[kind.value];kind.value=row.dataset.type;
+      if(value===null)return editTable(currentView==='paper'?data.papers.find(p=>p.id===activePaperId):currentNote());
+      const lines=value.split('\n');
+      let last=row;
+      if(!input.value)styleBlock(parsePageLine(lines.shift()));
+      for(const line of lines)last=addRow(line,last);
+      saveBlocks();focusRow(last);
+    };
     check.onchange=()=>{
       row.dataset.prefix=row.dataset.prefix.replace(/\[.\]/,check.checked?'[x]':'[ ]');
       saveBlocks();
